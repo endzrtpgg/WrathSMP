@@ -75,7 +75,11 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         }
 
         if (!copySkin) {
+            PlayerProfile nickProfile = Bukkit.createProfile(target.getUniqueId(), accountName);
+            nickProfile.setTextures(target.getPlayerProfile().getTextures());
+            target.setPlayerProfile(nickProfile);
             target.setDisplayName(accountName);
+            syncHeartTeam(target, accountName);
             saveNick(target, accountName);
             plugin.getConfig().set("nick.skin." + target.getUniqueId(), false);
             plugin.saveConfig();
@@ -92,11 +96,12 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
                 return;
             }
 
-            // Keep the real account UUID/name: permissions, OP, hearts and player data stay intact.
-            PlayerProfile ownProfile = Bukkit.createProfile(target.getUniqueId(), target.getName());
-            ownProfile.setTextures(updated.getTextures());
-            target.setPlayerProfile(ownProfile);
+            // Keep the real UUID: OP, permissions, hearts and player data remain attached.
+            PlayerProfile nickProfile = Bukkit.createProfile(target.getUniqueId(), accountName);
+            nickProfile.setTextures(updated.getTextures());
+            target.setPlayerProfile(nickProfile);
             target.setDisplayName(accountName);
+            syncHeartTeam(target, accountName);
             plugin.getConfig().set("nick.skin." + target.getUniqueId(), true);
             saveNick(target, accountName);
             target.sendMessage(color("&6WrathSMP &8» &aDein Nickname ist jetzt &e" + accountName + "&a."));
@@ -113,9 +118,19 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         own.update().whenComplete((updated, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (target.isOnline() && error == null && updated != null) {
                 target.setPlayerProfile(updated);
+                syncHeartTeam(target, target.getName());
             }
         }));
         target.sendMessage(color("&6WrathSMP &8» &aDein Nickname wurde entfernt."));
+    }
+
+    /** Keep WrathSMPHerzen's existing team prefix/suffix while changing its entry. */
+    private void syncHeartTeam(Player player, String visibleName) {
+        String teamName = "wsh_" + player.getUniqueId().toString().replace("-", "").substring(0, 12);
+        org.bukkit.scoreboard.Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(teamName);
+        if (team == null) return;
+        team.removeEntry(player.getName());
+        team.addEntry(visibleName);
     }
 
     private String randomName() {
