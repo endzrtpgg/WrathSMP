@@ -4,6 +4,7 @@ import com.destroystokyo.paper.profile.PlayerProfile;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -123,7 +124,7 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
             team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
             player.setCustomName(shown);
         }
-        player.setPlayerListName(shown);
+        player.setPlayerListName(LegacyComponentSerializer.legacySection().serialize(shown));
     }
 
     private void refreshPlayerInfo(Player target) {
