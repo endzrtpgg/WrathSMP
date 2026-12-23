@@ -99,18 +99,30 @@ public final class KitManager implements Listener, CommandExecutor {
 
     private void give(Player player, String name) {
         String base = "kits." + name;
-        if (!data.isConfigurationSection(base)) {
+        List<?> legacyItems = data.getList(base);
+        if (!data.isConfigurationSection(base) && legacyItems == null) {
             player.sendMessage(col("&cKit nicht gefunden."));
             return;
         }
 
         // Inventar-Slots werden 1:1 wiederhergestellt, statt Items zusammenzuschieben.
-        player.getInventory().setStorageContents(readItems(base + ".items",
-                player.getInventory().getStorageContents().length));
-        player.getInventory().setArmorContents(readItems(base + ".armor",
-                player.getInventory().getArmorContents().length));
-        ItemStack offhand = data.getItemStack(base + ".offhand");
-        player.getInventory().setItemInOffHand(offhand == null ? null : offhand.clone());
+        if (legacyItems != null) {
+            ItemStack[] storage = new ItemStack[player.getInventory().getStorageContents().length];
+            for (int i = 0; i < Math.min(storage.length, legacyItems.size()); i++) {
+                Object value = legacyItems.get(i);
+                if (value instanceof ItemStack stack) storage[i] = stack.clone();
+            }
+            player.getInventory().setStorageContents(storage);
+            player.getInventory().setArmorContents(new ItemStack[player.getInventory().getArmorContents().length]);
+            player.getInventory().setItemInOffHand(null);
+        } else {
+            player.getInventory().setStorageContents(readItems(base + ".items",
+                    player.getInventory().getStorageContents().length));
+            player.getInventory().setArmorContents(readItems(base + ".armor",
+                    player.getInventory().getArmorContents().length));
+            ItemStack offhand = data.getItemStack(base + ".offhand");
+            player.getInventory().setItemInOffHand(offhand == null ? null : offhand.clone());
+        }
         player.updateInventory();
         player.sendMessage(col("&6WrathSMP &8» &aDu hast das Kit &e" + name + " &aerhalten!"));
     }
