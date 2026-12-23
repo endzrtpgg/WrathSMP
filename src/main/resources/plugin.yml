@@ -1,0 +1,16 @@
+name: WrathSMP
+version: 1.0.0
+main: de.wrathsmp.WrathSMP
+api-version: '1.21.11'
+commands:
+  kits:
+    description: Open the WrathSMP kit menu
+  kit:
+    description: Manage kits
+  immortal:
+    description: Manage immortal status
+permissions:
+  wrathsmp.kits.admin:
+    default: op
+  wrathsmp.immortal.admin:
+    default: op
