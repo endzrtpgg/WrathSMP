@@ -7,10 +7,12 @@ public final class WrathSMP extends JavaPlugin {
   NickManager nicknames = new NickManager(this);
   getServer().getPluginManager().registerEvents(kits, this);
   getServer().getPluginManager().registerEvents(immortals, this);
+  getServer().getPluginManager().registerEvents(nicknames, this);
   getCommand("kits").setExecutor(kits);
   getCommand("kit").setExecutor(kits);
   getCommand("immortal").setExecutor(immortals);
   getCommand("nick").setExecutor(nicknames);
+  getCommand("nick").setTabCompleter(nicknames);
   getLogger().info("WrathSMP enabled.");
  }
 }
