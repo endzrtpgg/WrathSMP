@@ -11,10 +11,19 @@ commands:
     description: Manage immortal status
   nick:
     description: Change nickname and skin
+  BedrockKasten:
+    description: Create a Bedrock arena
+    usage: /BedrockKasten Create <10|20|30|40|50>
+    permission: wrathsmp.bedrockkasten.admin
+  RemoveBedrockKasten:
+    description: Remove the Bedrock arena
+    permission: wrathsmp.bedrockkasten.admin
 permissions:
   wrathsmp.kits.admin:
     default: op
   wrathsmp.immortal.admin:
     default: op
   wrathsmp.nick.admin:
+    default: op
+  wrathsmp.bedrockkasten.admin:
     default: op
