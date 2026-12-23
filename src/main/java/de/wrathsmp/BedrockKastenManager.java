@@ -20,6 +20,7 @@ import org.bukkit.entity.Player;
 
 public final class BedrockKastenManager implements CommandExecutor, TabCompleter {
     private static final String CONFIG_PATH = "bedrockKasten.blocks";
+    private static final String ACTIVE_PATH = "bedrockKasten.active";
     private static final int[] SIZES = {10, 20, 30, 40, 50};
     private final WrathSMP plugin;
 
@@ -73,7 +74,8 @@ public final class BedrockKastenManager implements CommandExecutor, TabCompleter
     }
 
     private void create(Player creator, int size) {
-        if (!plugin.getConfig().getStringList(CONFIG_PATH).isEmpty()) {
+        if (plugin.getConfig().getBoolean(ACTIVE_PATH, false)
+                || !plugin.getConfig().getStringList(CONFIG_PATH).isEmpty()) {
             creator.sendMessage(ChatColor.RED + "Es existiert bereits ein Bedrock-Kasten. Entferne ihn zuerst.");
             return;
         }
@@ -115,6 +117,7 @@ public final class BedrockKastenManager implements CommandExecutor, TabCompleter
                     + "|" + entry.getValue().getAsString());
         }
         plugin.getConfig().set(CONFIG_PATH, saved);
+        plugin.getConfig().set(ACTIVE_PATH, true);
         plugin.saveConfig();
 
         Location middleOfFloor = new Location(world, centerX + 0.5, floorY + 1.0, centerZ + 0.5);
@@ -132,7 +135,7 @@ public final class BedrockKastenManager implements CommandExecutor, TabCompleter
 
     private void remove(Player remover) {
         List<String> saved = plugin.getConfig().getStringList(CONFIG_PATH);
-        if (saved.isEmpty()) {
+        if (!plugin.getConfig().getBoolean(ACTIVE_PATH, false) && saved.isEmpty()) {
             remover.sendMessage(ChatColor.RED + "Es gibt keinen aktiven Bedrock-Kasten.");
             return;
         }
@@ -154,6 +157,7 @@ public final class BedrockKastenManager implements CommandExecutor, TabCompleter
         }
 
         plugin.getConfig().set(CONFIG_PATH, null);
+        plugin.getConfig().set(ACTIVE_PATH, false);
         plugin.saveConfig();
         Location destination = remover.getLocation();
         for (Player player : Bukkit.getOnlinePlayers()) {
