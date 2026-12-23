@@ -16,13 +16,25 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 public final class NickManager implements CommandExecutor, TabCompleter, Listener {
-    private static final List<String> RANDOM_NAMES = List.of(
-            "Notch", "jeb_", "Dinnerbone", "Technoblade", "Dream", "GeorgeNotFound",
-            "Sapnap", "TommyInnit", "BadBoyHalo", "CaptainSparklez", "Grian",
-            "MumboJumbo", "iskall85", "Shubble", "Skeppy", "A6d", "Antfrost",
-            "Awesamdude", "Punz", "Ranboo", "Tubbo", "WilburSoot", "Philza",
-            "Fruitberries", "Illumina", "TapL", "Hannahxxrose", "Purpled",
-            "Smallishbeans", "LDShadowLady", "BdoubleO100"
+    private static final List<String> RANDOM_PREFIXES = List.of(
+            "Aero", "Aqua", "Arko", "Astra", "Bambi", "Bex", "Blaze", "Bora", "Byte", "Cali",
+            "Cavo", "Cleo", "Cloud", "Coda", "Cosmo", "Daro", "Dexo", "Drift", "Echo", "Elio",
+            "Ember", "Enzo", "Fable", "Faro", "Fenix", "Flare", "Flux", "Frost", "Gala", "Glitch",
+            "Halo", "Haku", "Haze", "Hexa", "Indi", "Ivo", "Juno", "Kairo", "Keno", "Koda",
+            "Kovu", "Laz", "Lumi", "Lyra", "Mako", "Mavi", "Mika", "Milo", "Mino", "Misty",
+            "Navi", "Neo", "Nero", "Niko", "Nori", "Nova", "Onyx", "Orbi", "Oryn", "Paxo",
+            "Pixel", "Quill", "Ravi", "Rayo", "Riven", "Rumi", "Sage", "Sora", "Suki", "Taro",
+            "Tavi", "Tero", "Vega", "Vex", "Viko", "Wisp", "Xeno", "Yuki", "Zeno", "Zuri"
+    );
+    private static final List<String> RANDOM_SUFFIXES = List.of(
+            "byte", "craft", "dash", "drip", "dust", "echo", "fall", "flare", "flow", "fox",
+            "fury", "glow", "hive", "jolt", "jump", "leaf", "loop", "lunar", "lynx", "mint",
+            "moon", "moss", "nova", "orbit", "panda", "peak", "pulse", "quest", "rain", "rune",
+            "shift", "sky", "spark", "stone", "storm", "sun", "swift", "tide", "trail", "vibe",
+            "void", "wave", "whirl", "wing", "wolf", "zen", "zone", "zest", "realm", "berry",
+            "bloom", "comet", "dawn", "ember", "fable", "frost", "glitch", "hollow", "koi", "marble",
+            "pixel", "river", "shadow", "solar", "sprout", "thunder", "willow", "winter", "wisp", "zephyr",
+            "acorn", "breeze", "cinder", "coral", "doodle", "ever", "fern", "grove", "meadow", "orbit"
     );
 
     private final JavaPlugin plugin;
@@ -53,8 +65,21 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
     }
 
     private void applyNick(Player target, String accountName) {
+        applyNick(target, accountName, true);
+    }
+
+    private void applyNick(Player target, String accountName, boolean copySkin) {
         if (!accountName.matches("[A-Za-z0-9_]{1,16}")) {
             target.sendMessage(color("&cUngültiger Minecraft-Spielername."));
+            return;
+        }
+
+        if (!copySkin) {
+            target.setDisplayName(accountName);
+            saveNick(target, accountName);
+            plugin.getConfig().set("nick.skin." + target.getUniqueId(), false);
+            plugin.saveConfig();
+            target.sendMessage(color("&6WrathSMP &8» &aDein zufälliger Nickname ist jetzt &e" + accountName + "&a."));
             return;
         }
 
@@ -72,7 +97,7 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
             ownProfile.setTextures(updated.getTextures());
             target.setPlayerProfile(ownProfile);
             target.setDisplayName(accountName);
-            target.setPlayerListName(accountName);
+            plugin.getConfig().set("nick.skin." + target.getUniqueId(), true);
             saveNick(target, accountName);
             target.sendMessage(color("&6WrathSMP &8» &aDein Nickname ist jetzt &e" + accountName + "&a."));
         }));
@@ -82,7 +107,7 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         plugin.getConfig().set("nick.players." + target.getUniqueId(), null);
         plugin.saveConfig();
         target.setDisplayName(target.getName());
-        target.setPlayerListName(target.getName());
+        plugin.getConfig().set("nick.skin." + target.getUniqueId(), null);
         // Restore the player's own account profile without changing their UUID.
         PlayerProfile own = Bukkit.createProfile(target.getUniqueId(), target.getName());
         own.update().whenComplete((updated, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
@@ -94,14 +119,22 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
     }
 
     private String randomName() {
-        return RANDOM_NAMES.get(ThreadLocalRandom.current().nextInt(RANDOM_NAMES.size()));
+        String prefix = RANDOM_PREFIXES.get(ThreadLocalRandom.current().nextInt(RANDOM_PREFIXES.size()));
+        String suffix = RANDOM_SUFFIXES.get(ThreadLocalRandom.current().nextInt(RANDOM_SUFFIXES.size()));
+        String candidate = prefix + suffix;
+        if (candidate.length() > 16) candidate = candidate.substring(0, 16);
+        if (ThreadLocalRandom.current().nextBoolean() && candidate.length() <= 12) {
+            candidate += ThreadLocalRandom.current().nextInt(1000, 10000);
+        }
+        return candidate.length() > 16 ? candidate.substring(0, 16) : candidate;
     }
 
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         String nick = savedNick(event.getPlayer().getUniqueId());
         if (nick != null && !nick.isBlank()) {
-            applyNick(event.getPlayer(), nick);
+            boolean copySkin = plugin.getConfig().getBoolean("nick.skin." + event.getPlayer().getUniqueId(), true);
+            applyNick(event.getPlayer(), nick, copySkin);
         }
     }
 
@@ -177,7 +210,7 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
                 int changed = 0;
                 for (Player online : Bukkit.getOnlinePlayers()) {
                     if (skipped().stream().anyMatch(name -> name.equalsIgnoreCase(online.getName()))) continue;
-                    applyNick(online, randomName());
+                    applyNick(online, randomName(), false);
                     changed++;
                 }
                 sender.sendMessage(color("&aRandom-Nickname werden für &e" + changed + " &aSpieler geladen."));
@@ -187,7 +220,7 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
                 sender.sendMessage(color("&cKonsole: Benutze /nick random @a."));
                 return true;
             }
-            applyNick(player, randomName());
+            applyNick(player, randomName(), false);
             return true;
         }
 
