@@ -80,8 +80,6 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
             target.setPlayerProfile(nickProfile);
             target.setDisplayName(accountName);
             target.setPlayerListName(accountName);
-            target.setPlayerListName(accountName);
-            syncHeartTeam(target, accountName);
             saveNick(target, accountName);
             plugin.getConfig().set("nick.skin." + target.getUniqueId(), false);
             plugin.saveConfig();
@@ -103,7 +101,6 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
             nickProfile.setTextures(updated.getTextures());
             target.setPlayerProfile(nickProfile);
             target.setDisplayName(accountName);
-            syncHeartTeam(target, accountName);
             plugin.getConfig().set("nick.skin." + target.getUniqueId(), true);
             saveNick(target, accountName);
             target.sendMessage(color("&6WrathSMP &8» &aDein Nickname ist jetzt &e" + accountName + "&a."));
@@ -121,7 +118,6 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         own.update().whenComplete((updated, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (target.isOnline() && error == null && updated != null) {
                 target.setPlayerProfile(updated);
-                syncHeartTeam(target, target.getName());
             }
         }));
         target.sendMessage(color("&6WrathSMP &8» &aDein Nickname wurde entfernt."));
