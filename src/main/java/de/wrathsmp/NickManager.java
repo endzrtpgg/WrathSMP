@@ -7,7 +7,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.profile.PlayerProfile;
+import com.destroystokyo.paper.profile.PlayerProfile;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +47,7 @@ public final class NickManager implements CommandExecutor {
         }
 
         target.sendMessage(color("&7Lade Skin von &e" + accountName + "&7..."));
-        PlayerProfile profile = Bukkit.createPlayerProfile(accountName);
+        PlayerProfile profile = Bukkit.createProfile(accountName);
         profile.update().whenComplete((updated, error) -> Bukkit.getScheduler().runTask(plugin, () -> {
             if (!target.isOnline()) return;
             if (error != null || updated == null || updated.getTextures().getSkin() == null) {
