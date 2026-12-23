@@ -79,6 +79,8 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
             nickProfile.setTextures(target.getPlayerProfile().getTextures());
             target.setPlayerProfile(nickProfile);
             target.setDisplayName(accountName);
+            target.setPlayerListName(accountName);
+            target.setPlayerListName(accountName);
             syncHeartTeam(target, accountName);
             saveNick(target, accountName);
             plugin.getConfig().set("nick.skin." + target.getUniqueId(), false);
@@ -112,6 +114,7 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         plugin.getConfig().set("nick.players." + target.getUniqueId(), null);
         plugin.saveConfig();
         target.setDisplayName(target.getName());
+        target.setPlayerListName(target.getName());
         plugin.getConfig().set("nick.skin." + target.getUniqueId(), null);
         // Restore the player's own account profile without changing their UUID.
         PlayerProfile own = Bukkit.createProfile(target.getUniqueId(), target.getName());
@@ -122,15 +125,6 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
             }
         }));
         target.sendMessage(color("&6WrathSMP &8» &aDein Nickname wurde entfernt."));
-    }
-
-    /** Keep WrathSMPHerzen's existing team prefix/suffix while changing its entry. */
-    private void syncHeartTeam(Player player, String visibleName) {
-        String teamName = "wsh_" + player.getUniqueId().toString().replace("-", "").substring(0, 12);
-        org.bukkit.scoreboard.Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(teamName);
-        if (team == null) return;
-        team.removeEntry(player.getName());
-        team.addEntry(visibleName);
     }
 
     private String randomName() {
