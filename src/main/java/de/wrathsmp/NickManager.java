@@ -3,6 +3,7 @@ package de.wrathsmp;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import net.kyori.adventure.text.Component;
 import org.bukkit.command.*;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -101,10 +102,10 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
             nickProfile.setTextures(updated.getTextures());
             target.setPlayerProfile(nickProfile);
             target.setDisplayName(nick);
+            target.setCustomName(nick);
+            target.setCustomNameVisible(true);
             saveNick(target, nick, skinAccount);
-
-            // Keep the heart plugin's real-name entry and add the profile's new name to the same team.
-            syncHeartTeam(target, nick);
+            updateVisibleNames(target, nick);
             refreshPlayerInfo(target);
 
             if (announce) {
@@ -113,24 +114,27 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         }));
     }
 
+    private void updateVisibleNames(Player player, String nick) {
+        String teamName = "wsh_" + player.getUniqueId().toString().replace("-", "").substring(0, 12);
+        Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(teamName);
+        Component shown = Component.text(nick);
+        if (team != null) {
+            shown = team.prefix().append(Component.text(nick)).append(team.suffix());
+            team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
+            player.setCustomName(shown);
+        }
+        player.setPlayerListName(shown);
+    }
+
     private void refreshPlayerInfo(Player target) {
-        Bukkit.getScheduler().runTask(plugin, () -> {
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (!target.isOnline()) return;
             for (Player viewer : Bukkit.getOnlinePlayers()) {
                 if (viewer.equals(target)) continue;
                 viewer.hidePlayer(plugin, target);
                 viewer.showPlayer(plugin, target);
             }
-        });
-    }
-
-    private void syncHeartTeam(Player player, String nick) {
-        String teamName = "wsh_" + player.getUniqueId().toString().replace("-", "").substring(0, 12);
-        Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(teamName);
-        if (team != null) {
-            // Do not remove the real-name entry: WrathSMPHerzen recreates it during heart updates.
-            team.addEntry(nick);
-        }
+        }, 1L);
     }
 
     private void removeNick(Player target) {
@@ -149,6 +153,11 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
             if (!target.isOnline()) return;
             if (error == null && updated != null) target.setPlayerProfile(updated);
             target.setDisplayName(target.getName());
+            target.setCustomName(null);
+            target.setCustomNameVisible(false);
+            String teamName = "wsh_" + target.getUniqueId().toString().replace("-", "").substring(0, 12);
+            Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(teamName);
+            if (team != null) team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
             target.setPlayerListName(null);
             refreshPlayerInfo(target);
             target.sendMessage(color("&6WrathSMP &8» &aDein Nickname wurde entfernt."));
