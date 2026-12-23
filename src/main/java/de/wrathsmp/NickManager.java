@@ -17,6 +17,13 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
+import java.util.Collections;
 
 public final class NickManager implements CommandExecutor, TabCompleter, Listener {
     private static final List<String> SKIN_ACCOUNTS = List.of(
@@ -50,6 +57,8 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
     );
 
     private final JavaPlugin plugin;
+    private volatile List<String> skinTextures = new ArrayList<>();
+    private static final String SKIN_DATABASE_URL = "https://gist.githubusercontent.com/J-295/27c8548573b3f45dc45ad768b9108f16/raw/minecraft-profiles.csv";
 
     public NickManager(JavaPlugin plugin) {
         this.plugin = plugin;
@@ -57,6 +66,45 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         plugin.getConfig().addDefault("nick.players", new java.util.LinkedHashMap<String, String>());
         plugin.getConfig().options().copyDefaults(true);
         plugin.saveConfig();
+        skinTextures = new ArrayList<>(plugin.getConfig().getStringList("nick.skin-textures"));
+        if (skinTextures.size() < 1000) loadSkinTexturePool();
+    }
+
+    private void loadSkinTexturePool() {
+        Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
+            LinkedHashSet<String> hashes = new LinkedHashSet<>(skinTextures);
+            HttpURLConnection connection = null;
+            try {
+                connection = (HttpURLConnection) new URL(SKIN_DATABASE_URL).openConnection();
+                connection.setConnectTimeout(10000);
+                connection.setReadTimeout(15000);
+                connection.setRequestProperty("User-Agent", "WrathSMP/1.0");
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                        connection.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null && hashes.size() < 1000) {
+                        String[] columns = line.split(",");
+                        if (columns.length < 3) continue;
+                        String hash = columns[2].trim().toLowerCase(java.util.Locale.ROOT);
+                        if (hash.matches("[a-f0-9]{64}")) hashes.add(hash);
+                    }
+                }
+            } catch (Exception exception) {
+                plugin.getLogger().warning("Skin-Datenbank konnte nicht geladen werden: " + exception.getMessage());
+            } finally {
+                if (connection != null) connection.disconnect();
+            }
+
+            List<String> loaded = new ArrayList<>(hashes);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (loaded.size() >= skinTextures.size()) {
+                    skinTextures = loaded;
+                    plugin.getConfig().set("nick.skin-textures", loaded);
+                    plugin.saveConfig();
+                }
+                plugin.getLogger().info("Skin-Pool geladen: " + skinTextures.size() + " Texturen.");
+            });
+        });
     }
 
     private String color(String text) {
@@ -88,14 +136,32 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         plugin.saveConfig();
     }
 
-    private void applyRandomNick(Player target) {
-        applyRandomNick(target, randomSkinAccount());
+    private void applyRandomNick(Player target, String textureHash) {
+        String nick = randomName();
+        applyTextureNick(target, nick, textureHash, true);
     }
 
-    private void applyRandomNick(Player target, String skinAccount) {
-        String nick = randomName();
-        target.sendMessage(color("&7Lade zufälligen Skin..."));
-        loadAndApply(target, nick, skinAccount, true);
+    private void applyTextureNick(Player target, String nick, String textureHash, boolean announce) {
+        try {
+            URL skinUrl = new URL("https://textures.minecraft.net/texture/" + textureHash);
+            PlayerProfile nickProfile = Bukkit.createProfile(target.getUniqueId(), nick);
+            org.bukkit.profile.PlayerTextures textures = nickProfile.getTextures();
+            textures.setSkin(skinUrl);
+            nickProfile.setTextures(textures);
+            target.setPlayerProfile(nickProfile);
+            target.setDisplayName(nick);
+            target.setCustomName(nick);
+            target.setCustomNameVisible(true);
+            saveNick(target, nick, textureHash);
+            updateVisibleNames(target, nick);
+            refreshPlayerInfo(target);
+            if (announce) {
+                target.sendMessage(color("&6WrathSMP &8» &aDein zufälliger Nickname ist jetzt &e" + nick + "&a."));
+            }
+        } catch (Exception exception) {
+            target.sendMessage(color("&cDer zufällige Skin konnte nicht gesetzt werden."));
+            plugin.getLogger().warning("Skin konnte nicht gesetzt werden: " + exception.getMessage());
+        }
     }
 
     private void loadAndApply(Player target, String nick, String skinAccount, boolean announce) {
@@ -182,7 +248,12 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         String skinAccount = plugin.getConfig().getString("nick.skin-source." + player.getUniqueId());
         if (nick != null && skinAccount != null) {
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                if (player.isOnline()) loadAndApply(player, nick, skinAccount, false);
+                if (!player.isOnline()) return;
+                if (skinAccount.matches("[a-fA-F0-9]{64}")) {
+                    applyTextureNick(player, nick, skinAccount, false);
+                } else {
+                    loadAndApply(player, nick, skinAccount, false);
+                }
             }, 10L);
         }
     }
@@ -255,15 +326,17 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         }
 
         if (args[0].equalsIgnoreCase("random")) {
+            if (skinTextures.size() < 1000) {
+                sender.sendMessage(color("&cDer Skin-Pool wird noch geladen. Verfügbar: " + skinTextures.size() + "/1000."));
+                return true;
+            }
             if (args.length > 1 && args[1].equalsIgnoreCase("@a")) {
-                List<String> skinPool = new ArrayList<>(SKIN_ACCOUNTS);
-                java.util.Collections.shuffle(skinPool);
+                List<String> skinPool = new ArrayList<>(skinTextures);
+                Collections.shuffle(skinPool);
                 int count = 0;
                 for (Player online : Bukkit.getOnlinePlayers()) {
                     if (skipped().stream().anyMatch(name -> name.equalsIgnoreCase(online.getName()))) continue;
-                    // Use each skin at most once per batch when possible.
-                    String skin = skinPool.get(count % skinPool.size());
-                    applyRandomNick(online, skin);
+                    applyRandomNick(online, skinPool.get(count % skinPool.size()));
                     count++;
                 }
                 sender.sendMessage(color("&aZufällige Nicknames und Skins werden für &e" + count + " &aSpieler geladen."));
@@ -273,7 +346,7 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
                 sender.sendMessage(color("&cKonsole: Benutze /nick random @a."));
                 return true;
             }
-            applyRandomNick(player);
+            applyRandomNick(player, skinTextures.get(ThreadLocalRandom.current().nextInt(skinTextures.size())));
             return true;
         }
 
