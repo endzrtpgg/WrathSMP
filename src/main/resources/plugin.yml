@@ -9,8 +9,12 @@ commands:
     description: Manage kits
   immortal:
     description: Manage immortal status
+  nick:
+    description: Change nickname and skin
 permissions:
   wrathsmp.kits.admin:
     default: op
   wrathsmp.immortal.admin:
+    default: op
+  wrathsmp.nick.admin:
     default: op
