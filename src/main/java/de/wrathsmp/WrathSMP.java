@@ -4,11 +4,13 @@ public final class WrathSMP extends JavaPlugin {
  @Override public void onEnable() {
   KitManager kits = new KitManager(this);
   ImmortalManager immortals = new ImmortalManager(this);
+  NickManager nicknames = new NickManager(this);
   getServer().getPluginManager().registerEvents(kits, this);
   getServer().getPluginManager().registerEvents(immortals, this);
   getCommand("kits").setExecutor(kits);
   getCommand("kit").setExecutor(kits);
   getCommand("immortal").setExecutor(immortals);
+  getCommand("nick").setExecutor(nicknames);
   getLogger().info("WrathSMP enabled.");
  }
 }
