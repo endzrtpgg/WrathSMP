@@ -169,6 +169,22 @@ public final class KitManager implements Listener, CommandExecutor {
             else sender.sendMessage(col("&cSpieler nicht online."));
             return true;
         }
+        if (args[0].equalsIgnoreCase("giveall") && args.length > 1) {
+            String kitName = args[1];
+            String base = "kits." + kitName;
+            if (!data.isConfigurationSection(base) && data.getList(base) == null) {
+                sender.sendMessage(col("&cKit nicht gefunden."));
+                return true;
+            }
+            int count = 0;
+            for (Player online : Bukkit.getOnlinePlayers()) {
+                give(online, kitName);
+                count++;
+            }
+            sender.sendMessage(col("&aKit &e" + kitName + " &awurde an &e" + count
+                    + " &aonline Spieler vergeben."));
+            return true;
+        }
         sender.sendMessage(col("&cUngültiger Befehl."));
         return true;
     }
