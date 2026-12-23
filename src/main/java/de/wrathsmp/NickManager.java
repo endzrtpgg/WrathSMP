@@ -195,10 +195,12 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         Team team = Bukkit.getScoreboardManager().getMainScoreboard().getTeam(teamName);
         Component shown = Component.text(nick);
         if (team != null) {
+            // WrathSMPHerzen assigns the real account name to this team.
+            // Keep that entry for heart data and add the visible profile name as a second entry,
+            // so the same heart prefix/suffix is also applied to the overhead nametag.
+            team.addEntry(nick);
             shown = team.prefix().append(Component.text(nick)).append(team.suffix());
-            // Keep the normal overhead nametag visible; NEVER made every nicked player invisible.
             team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
-            player.setCustomName(LegacyComponentSerializer.legacySection().serialize(shown));
         }
         player.setPlayerListName(LegacyComponentSerializer.legacySection().serialize(shown));
     }
