@@ -122,7 +122,7 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         if (team != null) {
             shown = team.prefix().append(Component.text(nick)).append(team.suffix());
             team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
-            player.setCustomName(shown);
+            player.setCustomName(LegacyComponentSerializer.legacySection().serialize(shown));
         }
         player.setPlayerListName(LegacyComponentSerializer.legacySection().serialize(shown));
     }
