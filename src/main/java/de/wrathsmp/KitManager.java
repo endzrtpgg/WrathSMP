@@ -1,4 +1,5 @@
 package de.wrathsmp;
+
 import org.bukkit.*;
 import org.bukkit.command.*;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -10,41 +11,210 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import java.io.*;
 import java.util.*;
+
 public final class KitManager implements Listener, CommandExecutor {
- private final JavaPlugin plugin; private final File file; private final YamlConfiguration data;
- private final Map<UUID,String> naming=new HashMap<>();
- private String col(String s){return ChatColor.translateAlternateColorCodes('&',s);}
- public KitManager(JavaPlugin p){plugin=p;file=new File(p.getDataFolder(),"kits.yml");data=YamlConfiguration.loadConfiguration(file);}
- private void save(){try{data.save(file);}catch(IOException e){plugin.getLogger().severe(e.getMessage());}}
- private List<String> names(){var sec=data.getConfigurationSection("kits");if(sec==null)return new ArrayList<>();return new ArrayList<>(sec.getKeys(false));}
- private ItemStack item(Material m,String title,String... lore){ItemStack i=new ItemStack(m);ItemMeta x=i.getItemMeta();x.setDisplayName(col(title));x.setLore(Arrays.stream(lore).map(this::col).toList());i.setItemMeta(x);return i;}
- private void open(Player p,int page){
-  List<String> all=names();int pages=Math.max(1,(all.size()+44)/45);page=Math.max(0,Math.min(page,pages-1));
-  Inventory inv=Bukkit.createInventory(null,54,col("&8WrathSMP &7- &eKits &8("+ (page+1)+")"));
-  for(int n=0;n<45;n++){int idx=page*45+n;if(idx>=all.size())break;inv.setItem(n,item(Material.CHEST,"&6"+all.get(idx),"&7Klicken zum Erhalten"));}
-  inv.setItem(45,item(Material.ARROW,"&eVorherige Seite"));inv.setItem(46,item(Material.NETHER_STAR,"&aKit erstellen","&7Admin: Inventar speichern"));
-  inv.setItem(47,item(Material.ENDER_CHEST,"&eVerwalten"));inv.setItem(48,item(Material.BARRIER,"&cSchließen"));
-  inv.setItem(49,item(Material.PAPER,"&fSeite &e"+(page+1)+"&7/&e"+pages));inv.setItem(50,item(Material.ARROW,"&eNächste Seite"));p.openInventory(inv);
- }
- private void give(Player p,String name){List<?> items=data.getList("kits."+name);if(items==null){p.sendMessage(col("&cKit nicht gefunden."));return;}for(Object o:items)if(o instanceof ItemStack i){var overflow=p.getInventory().addItem(i.clone());overflow.values().forEach(x->p.getWorld().dropItemNaturally(p.getLocation(),x));}p.sendMessage(col("&6WrathSMP &8» &aDu hast das Kit &e"+name+" &aerhalten!"));}
- public boolean onCommand(CommandSender s,Command c,String l,String[] a){
-  if(c.getName().equalsIgnoreCase("kits")){if(s instanceof Player p)open(p,0);else s.sendMessage("Players only.");return true;}
-  if(a.length==0){s.sendMessage("/kit create <name> | delete <name> | give <spieler> <name> | list");return true;}
-  if(a[0].equalsIgnoreCase("list")){s.sendMessage("Kits: "+String.join(", ",names()));return true;}
-  if(!s.hasPermission("wrathsmp.kits.admin")){s.sendMessage(col("&cKeine Berechtigung."));return true;}
-  if(a[0].equalsIgnoreCase("create")&&a.length>1&&s instanceof Player p){data.set("kits."+a[1],Arrays.asList(p.getInventory().getContents().clone()));save();s.sendMessage(col("&aKit erstellt."));return true;}
-  if(a[0].equalsIgnoreCase("delete")&&a.length>1){data.set("kits."+a[1],null);save();s.sendMessage(col("&aKit gelöscht."));return true;}
-  if(a[0].equalsIgnoreCase("give")&&a.length>2){Player p=Bukkit.getPlayerExact(a[1]);if(p!=null)give(p,a[2]);else s.sendMessage(col("&cSpieler nicht online."));return true;}
-  s.sendMessage(col("&cUngültiger Befehl."));return true;
- }
- @EventHandler public void click(InventoryClickEvent e){
-  if(!(e.getWhoClicked() instanceof Player p))return;String title=e.getView().getTitle();if(!title.startsWith(col("&8WrathSMP &7- &eKits")))return;
-  e.setCancelled(true);if(e.getClickedInventory()!=e.getView().getTopInventory())return;
-  int page=0;try{page=Integer.parseInt(title.substring(title.lastIndexOf('(')+1,title.lastIndexOf(')')))-1;}catch(Exception ignored){}
-  int slot=e.getRawSlot();if(slot<45&&slot>=0){List<String> all=names();int idx=page*45+slot;if(idx<all.size())give(p,all.get(idx));}
-  else if(slot==45)open(p,page-1);else if(slot==46){if(!p.hasPermission("wrathsmp.kits.admin"))return;naming.put(p.getUniqueId(),"create");p.closeInventory();p.sendMessage(col("&aKitname in den Chat schreiben (cancel zum Abbrechen)."));}
-  else if(slot==48)p.closeInventory();else if(slot==50)open(p,page+1);
- }
- @EventHandler public void drag(InventoryDragEvent e){if(e.getView().getTitle().startsWith(col("&8WrathSMP &7- &eKits")))e.setCancelled(true);}
- @EventHandler public void chat(org.bukkit.event.player.AsyncPlayerChatEvent e){if(naming.remove(e.getPlayer().getUniqueId())==null)return;e.setCancelled(true);String name=e.getMessage().trim();Bukkit.getScheduler().runTask(plugin,()->{Player p=e.getPlayer();if(name.equalsIgnoreCase("cancel"))return;if(!name.matches("[A-Za-z0-9_-]{1,24}")){p.sendMessage(col("&cUngültiger Kitname."));return;}data.set("kits."+name,Arrays.asList(p.getInventory().getContents().clone()));save();p.sendMessage(col("&aKit "+name+" erstellt."));});}
+    private final JavaPlugin plugin;
+    private final File file;
+    private final YamlConfiguration data;
+    private final Map<UUID, String> naming = new HashMap<>();
+
+    private String col(String s) {
+        return ChatColor.translateAlternateColorCodes('&', s);
+    }
+
+    public KitManager(JavaPlugin p) {
+        plugin = p;
+        file = new File(p.getDataFolder(), "kits.yml");
+        data = YamlConfiguration.loadConfiguration(file);
+    }
+
+    private void save() {
+        try {
+            data.save(file);
+        } catch (IOException e) {
+            plugin.getLogger().severe(e.getMessage());
+        }
+    }
+
+    private List<String> names() {
+        var sec = data.getConfigurationSection("kits");
+        if (sec == null) return new ArrayList<>();
+        return new ArrayList<>(sec.getKeys(false));
+    }
+
+    private ItemStack item(Material material, String title, String... lore) {
+        ItemStack stack = new ItemStack(material);
+        ItemMeta meta = stack.getItemMeta();
+        meta.setDisplayName(col(title));
+        meta.setLore(Arrays.stream(lore).map(this::col).toList());
+        stack.setItemMeta(meta);
+        return stack;
+    }
+
+    private void open(Player player, int requestedPage) {
+        List<String> all = names();
+        int pages = Math.max(1, (all.size() + 44) / 45);
+        int page = Math.max(0, Math.min(requestedPage, pages - 1));
+        Inventory inv = Bukkit.createInventory(null, 54,
+                col("&8WrathSMP &7- &eKits &8(" + (page + 1) + ")"));
+
+        // Kit-Icons behalten ihre feste Zuordnung: Index = Seite * 45 + GUI-Slot.
+        // Freie Kit-Slots werden absichtlich nicht durch andere Kits aufgefüllt.
+        for (int slot = 0; slot < 45; slot++) {
+            int index = page * 45 + slot;
+            if (index >= all.size()) break;
+            inv.setItem(slot, item(Material.CHEST, "&6" + all.get(index),
+                    "&7Klicken zum Erhalten"));
+        }
+
+        // Die Navigation liegt als zusammenhängende Gruppe mittig in der unteren Reihe.
+        inv.setItem(46, item(Material.ARROW, "&eVorherige Seite"));
+        inv.setItem(47, item(Material.NETHER_STAR, "&aKit erstellen",
+                "&7Admin: aktuelles Inventar speichern"));
+        inv.setItem(48, item(Material.ENDER_CHEST, "&eVerwalten"));
+        inv.setItem(49, item(Material.PAPER, "&fSeite &e" + (page + 1) + "&7/&e" + pages));
+        inv.setItem(50, item(Material.BARRIER, "&cSchließen"));
+        inv.setItem(51, item(Material.ARROW, "&eNächste Seite"));
+        player.openInventory(inv);
+    }
+
+    private void saveKit(Player player, String name) {
+        String base = "kits." + name;
+        data.set(base + ".items", Arrays.asList(player.getInventory().getStorageContents().clone()));
+        data.set(base + ".armor", Arrays.asList(player.getInventory().getArmorContents().clone()));
+        data.set(base + ".offhand", player.getInventory().getItemInOffHand());
+        save();
+    }
+
+    private ItemStack[] readItems(String path, int size) {
+        ItemStack[] result = new ItemStack[size];
+        List<?> stored = data.getList(path);
+        if (stored == null) return result;
+        for (int i = 0; i < Math.min(size, stored.size()); i++) {
+            Object value = stored.get(i);
+            if (value instanceof ItemStack stack) result[i] = stack.clone();
+        }
+        return result;
+    }
+
+    private void give(Player player, String name) {
+        String base = "kits." + name;
+        if (!data.isConfigurationSection(base)) {
+            player.sendMessage(col("&cKit nicht gefunden."));
+            return;
+        }
+
+        // Inventar-Slots werden 1:1 wiederhergestellt, statt Items zusammenzuschieben.
+        player.getInventory().setStorageContents(readItems(base + ".items",
+                player.getInventory().getStorageContents().length));
+        player.getInventory().setArmorContents(readItems(base + ".armor",
+                player.getInventory().getArmorContents().length));
+        ItemStack offhand = data.getItemStack(base + ".offhand");
+        player.getInventory().setItemInOffHand(offhand == null ? null : offhand.clone());
+        player.updateInventory();
+        player.sendMessage(col("&6WrathSMP &8» &aDu hast das Kit &e" + name + " &aerhalten!"));
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (command.getName().equalsIgnoreCase("kits")) {
+            if (sender instanceof Player player) open(player, 0);
+            else sender.sendMessage("Players only.");
+            return true;
+        }
+
+        // /kit ohne Argumente öffnet dasselbe GUI wie /kits.
+        if (args.length == 0) {
+            if (sender instanceof Player player) open(player, 0);
+            else sender.sendMessage("Players only.");
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("list")) {
+            sender.sendMessage("Kits: " + String.join(", ", names()));
+            return true;
+        }
+
+        if (!sender.hasPermission("wrathsmp.kits.admin")) {
+            sender.sendMessage(col("&cKeine Berechtigung."));
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("create") && args.length > 1 && sender instanceof Player player) {
+            saveKit(player, args[1]);
+            player.sendMessage(col("&aKit erstellt."));
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("delete") && args.length > 1) {
+            data.set("kits." + args[1], null);
+            save();
+            sender.sendMessage(col("&aKit gelöscht."));
+            return true;
+        }
+        if (args[0].equalsIgnoreCase("give") && args.length > 2) {
+            Player target = Bukkit.getPlayerExact(args[1]);
+            if (target != null) give(target, args[2]);
+            else sender.sendMessage(col("&cSpieler nicht online."));
+            return true;
+        }
+        sender.sendMessage(col("&cUngültiger Befehl."));
+        return true;
+    }
+
+    @EventHandler
+    public void click(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        String title = event.getView().getTitle();
+        if (!title.startsWith(col("&8WrathSMP &7- &eKits"))) return;
+        event.setCancelled(true);
+        if (event.getClickedInventory() != event.getView().getTopInventory()) return;
+
+        int page = 0;
+        try {
+            page = Integer.parseInt(title.substring(title.lastIndexOf('(') + 1,
+                    title.lastIndexOf(')'))) - 1;
+        } catch (Exception ignored) { }
+
+        int slot = event.getRawSlot();
+        if (slot >= 0 && slot < 45) {
+            List<String> all = names();
+            int index = page * 45 + slot;
+            if (index < all.size()) give(player, all.get(index));
+        } else if (slot == 46) {
+            open(player, page - 1);
+        } else if (slot == 47) {
+            if (!player.hasPermission("wrathsmp.kits.admin")) return;
+            naming.put(player.getUniqueId(), "create");
+            player.closeInventory();
+            player.sendMessage(col("&aKitname in den Chat schreiben (cancel zum Abbrechen)."));
+        } else if (slot == 50) {
+            player.closeInventory();
+        } else if (slot == 51) {
+            open(player, page + 1);
+        }
+    }
+
+    @EventHandler
+    public void drag(InventoryDragEvent event) {
+        if (event.getView().getTitle().startsWith(col("&8WrathSMP &7- &eKits"))) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler
+    public void chat(org.bukkit.event.player.AsyncPlayerChatEvent event) {
+        if (naming.remove(event.getPlayer().getUniqueId()) == null) return;
+        event.setCancelled(true);
+        String name = event.getMessage().trim();
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            Player player = event.getPlayer();
+            if (name.equalsIgnoreCase("cancel")) return;
+            if (!name.matches("[A-Za-z0-9_-]{1,24}")) {
+                player.sendMessage(col("&cUngültiger Kitname."));
+                return;
+            }
+            saveKit(player, name);
+            player.sendMessage(col("&aKit " + name + " erstellt."));
+        });
+    }
 }
