@@ -20,7 +20,13 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public final class NickManager implements CommandExecutor, TabCompleter, Listener {
     private static final List<String> SKIN_ACCOUNTS = List.of(
-            "Notch", "jeb_", "Dinnerbone", "MHF_Pig", "MHF_Creeper",
+            "Notch", "jeb_", "Dinnerbone", "Grumm", "Technoblade",
+            "Dream", "GeorgeNotFound", "Sapnap", "BadBoyHalo", "Skeppy",
+            "TommyInnit", "Tubbo", "Philza", "CaptainSparklez", "Grian",
+            "MumboJumbo", "iskall85", "Xisuma", "EthosLab", "GoodTimesWithScar",
+            "PearlescentMoon", "SmallishBeans", "SolidarityGaming", "Rendog",
+            "FalseSymmetry", "BdoubleO100", "ImpulseSV", "TangoTek", "Zedaph",
+            "Welsknight", "VintageBeef", "Docm77", "MHF_Pig", "MHF_Creeper",
             "MHF_Steve", "MHF_Alex", "MHF_Enderman", "MHF_Villager",
             "MHF_Skeleton", "MHF_Blaze", "MHF_Ghast", "MHF_Spider",
             "MHF_Zombie", "MHF_Cow", "MHF_Chicken", "MHF_Sheep"
@@ -83,8 +89,11 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
     }
 
     private void applyRandomNick(Player target) {
+        applyRandomNick(target, randomSkinAccount());
+    }
+
+    private void applyRandomNick(Player target, String skinAccount) {
         String nick = randomName();
-        String skinAccount = randomSkinAccount();
         target.sendMessage(color("&7Lade zufälligen Skin..."));
         loadAndApply(target, nick, skinAccount, true);
     }
@@ -121,7 +130,8 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
         Component shown = Component.text(nick);
         if (team != null) {
             shown = team.prefix().append(Component.text(nick)).append(team.suffix());
-            team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.NEVER);
+            // Keep the normal overhead nametag visible; NEVER made every nicked player invisible.
+            team.setOption(Team.Option.NAME_TAG_VISIBILITY, Team.OptionStatus.ALWAYS);
             player.setCustomName(LegacyComponentSerializer.legacySection().serialize(shown));
         }
         player.setPlayerListName(LegacyComponentSerializer.legacySection().serialize(shown));
@@ -246,10 +256,14 @@ public final class NickManager implements CommandExecutor, TabCompleter, Listene
 
         if (args[0].equalsIgnoreCase("random")) {
             if (args.length > 1 && args[1].equalsIgnoreCase("@a")) {
+                List<String> skinPool = new ArrayList<>(SKIN_ACCOUNTS);
+                java.util.Collections.shuffle(skinPool);
                 int count = 0;
                 for (Player online : Bukkit.getOnlinePlayers()) {
                     if (skipped().stream().anyMatch(name -> name.equalsIgnoreCase(online.getName()))) continue;
-                    applyRandomNick(online);
+                    // Use each skin at most once per batch when possible.
+                    String skin = skinPool.get(count % skinPool.size());
+                    applyRandomNick(online, skin);
                     count++;
                 }
                 sender.sendMessage(color("&aZufällige Nicknames und Skins werden für &e" + count + " &aSpieler geladen."));
